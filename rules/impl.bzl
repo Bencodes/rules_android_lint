@@ -126,7 +126,14 @@ def _run_android_lint(
         aar = aar_node_info.aar
         aar_dir = aar_node_info.aar_dir
         if aar and aar_dir:
-            args.add("--classpath-aar", "%s:%s" % (aar.path, aar_dir.path))
+            # Pass Files rather than a formatted string so that path mapping can rewrite them.
+            # aar_dir is a tree artifact, which must stay a single path.
+            args.add_joined(
+                "--classpath-aar",
+                [aar, aar_dir],
+                join_with = ":",
+                expand_directories = False,
+            )
             inputs.append(aar)
             inputs.append(aar_dir)
     if android_lint_enable_check_dependencies:
