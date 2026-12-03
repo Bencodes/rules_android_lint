@@ -126,7 +126,14 @@ def _run_android_lint(
         aar = aar_node_info.aar
         aar_dir = aar_node_info.aar_dir
         if aar and aar_dir:
-            args.add("--classpath-aar", "%s:%s" % (aar.path, aar_dir.path))
+            # Pass Files rather than a formatted string so that path mapping can rewrite them.
+            # aar_dir is a tree artifact, which must stay a single path.
+            args.add_joined(
+                "--classpath-aar",
+                [aar, aar_dir],
+                join_with = ":",
+                expand_directories = False,
+            )
             inputs.append(aar)
             inputs.append(aar_dir)
     if android_lint_enable_check_dependencies:
@@ -156,6 +163,12 @@ def _run_android_lint(
         execution_requirements = {
             "supports-workers": "1",
             "supports-multiplex-workers": "1",
+            # The worker resolves every path against the request's sandbox directory.
+            "supports-multiplex-sandboxing": "1",
+            # Every bazel-out path reaches the command line as a File, so Bazel can rewrite it.
+            # --android-home and --jdk-home are toolchain roots outside bazel-out, which path
+            # mapping leaves unchanged.
+            "supports-path-mapping": "1",
         },
         env = {
             # https://googlesamples.github.io/android-custom-lint-rules/usage/variables.md.html

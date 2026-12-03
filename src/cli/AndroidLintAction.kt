@@ -1,8 +1,9 @@
 package com.rules.android.lint.cli
 
 import com.rules.android.lint.worker.Worker
-import java.io.PrintStream
+import java.io.PrintWriter
 import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.system.exitProcess
 
 object AndroidLintAction {
@@ -18,23 +19,25 @@ object AndroidLintAction {
   ) : Worker.WorkRequestCallback {
     override fun processWorkRequest(
       args: List<String>,
-      printStream: PrintStream,
+      executionRoot: Path,
+      output: PrintWriter,
     ): Int {
       val workingDirectory = Files.createTempDirectory("rules")
 
       try {
         val runner = AndroidLintRunner(invokerCache)
-        val parsedArgs = AndroidLintActionArgs.parseArgs(args)
+        val parsedArgs = AndroidLintActionArgs.parseArgs(args, executionRoot)
         runner.runAndroidLint(parsedArgs, workingDirectory)
         return 0
       } catch (exception: Exception) {
-        exception.printStackTrace()
+        if (exception is InterruptedException) throw exception
+        exception.printStackTrace(output)
         return 1
       } finally {
         try {
           workingDirectory.toFile().deleteRecursively()
         } catch (e: Exception) {
-          e.printStackTrace()
+          e.printStackTrace(output)
         }
       }
     }

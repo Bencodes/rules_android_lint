@@ -8,6 +8,8 @@ kt_jvm_test(
     associates = ["//src/worker"],
     test_class = "com.rules.android.lint.worker.WorkerTest",
     deps = [
+        "@bazel_worker_java//:worker_protocol_java_proto",
+        "@com_google_protobuf//:protobuf_java",
         "@rules_android_lint_test_deps//:junit_junit",
         "@rules_android_lint_test_deps//:org_assertj_assertj_core",
     ],

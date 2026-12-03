@@ -1,5 +1,6 @@
 package com.android.tools.lint
 
+import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.TimeUnit
@@ -21,6 +22,12 @@ class Main {
         args = args.toList(),
         checkDependencies = flags.checkDependencies,
         userHome = System.getProperty("user.home"),
+        // The worker deletes the project file once the request finishes, so read it now.
+        projectXml =
+          args
+            .indexOf("--project")
+            .takeIf { it >= 0 }
+            ?.let { File(args[it + 1]).readText() },
       ),
     )
     return exitCode
@@ -31,6 +38,7 @@ class Main {
     val args: List<String>,
     val checkDependencies: Boolean,
     val userHome: String?,
+    val projectXml: String?,
   )
 
   companion object {

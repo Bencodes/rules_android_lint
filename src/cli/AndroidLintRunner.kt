@@ -2,8 +2,6 @@ package com.rules.android.lint.cli
 
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.Paths
-import kotlin.io.path.absolutePathString
 import kotlin.io.path.exists
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.pathString
@@ -34,11 +32,10 @@ internal class AndroidLintRunner(
     val projectFile = workingDirectory.resolve("${args.label}_project_config.xml")
     Files.createFile(projectFile)
 
-    val rootDir = System.getenv("PWD")
     projectFile.writeText(
       createProjectXMLString(
         moduleName = args.label,
-        rootDir = rootDir,
+        rootDir = args.executionRoot.pathString,
         srcs = args.srcs.sortedDescending(),
         resources = args.resources.sortedDescending(),
         androidManifest = args.androidManifest,
@@ -52,17 +49,14 @@ internal class AndroidLintRunner(
     // Run Android Lint
     val androidCacheFolder = workingDirectory.resolve("android-cache")
     Files.createDirectory(androidCacheFolder)
-    val lintUserHomeFolder = workingDirectory.resolve("lint-user-home")
-    Files.createDirectory(lintUserHomeFolder)
 
+    LintUserHome.install()
     val invoker = invokerCache.acquire(listOf(args.androidLintCliTool))
     val exitCode =
       try {
-        System.setProperty("user.home", lintUserHomeFolder.toString())
         invokeAndroidLintCLI(
           invoker = invoker,
           actionArgs = args,
-          rootDirPath = rootDir,
           projectFilePath = projectFile,
           baselineFilePath = baselineFile,
           cacheDirectoryPath = androidCacheFolder,
@@ -83,7 +77,6 @@ internal class AndroidLintRunner(
   private fun invokeAndroidLintCLI(
     invoker: AndroidLintCliInvoker,
     actionArgs: AndroidLintActionArgs,
-    rootDirPath: String,
     projectFilePath: Path,
     baselineFilePath: Path,
     cacheDirectoryPath: Path,
@@ -95,7 +88,7 @@ internal class AndroidLintRunner(
         "--xml",
         actionArgs.output.pathString,
         "--path-variables",
-        "PWD=$rootDirPath",
+        "PWD=${actionArgs.executionRoot.pathString}",
         "--exitcode",
         "--compile-sdk-version",
         actionArgs.compileSdkVersion,
@@ -132,17 +125,14 @@ internal class AndroidLintRunner(
       args.add(actionArgs.disableChecks.joinToString(","))
     }
 
-    if (actionArgs.androidHome?.isNotEmpty() == true) {
-      val androidHomePath =
-        Paths.get(System.getenv("PWD"), actionArgs.androidHome).absolutePathString()
+    actionArgs.androidHome?.let {
       args.add("--sdk-home")
-      args.add(androidHomePath)
+      args.add(it.pathString)
     }
 
-    if (actionArgs.jdkHome != null) {
-      val jdkHome = actionArgs.jdkHome!!
+    actionArgs.jdkHome?.let {
       args.add("--jdk-home")
-      args.add(jdkHome.absolutePathString())
+      args.add(it.pathString)
     }
 
     return invoker.invoke(

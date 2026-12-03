@@ -36,7 +36,10 @@ internal class AndroidLintCliInvokerCache(
 
   @Synchronized
   internal fun acquire(jars: List<Path>): AndroidLintCliInvoker {
-    val key = cacheKey(jars)
+    // Multiplex sandboxing stages each jar as a symlink in a per-request sandbox, which Bazel deletes
+    // after the request while the cached classloader lives on. Key on and load from the real paths.
+    val realJars = jars.map { it.toRealPath() }
+    val key = cacheKey(realJars)
     current?.let { entry ->
       if (entry.key == key) {
         entry.activeLeases += 1
@@ -52,7 +55,7 @@ internal class AndroidLintCliInvokerCache(
     val invoker =
       AndroidLintCliInvoker.createUsingJars(
         parentClassloader = parentClassloader,
-        jars = jars.toTypedArray(),
+        jars = realJars.toTypedArray(),
       )
     createdCount += 1
     current = Entry(key = key, invoker = invoker, activeLeases = 1)
@@ -81,11 +84,10 @@ internal class AndroidLintCliInvokerCache(
     }
   }
 
-  private fun cacheKey(jars: List<Path>): String =
-    jars.joinToString(separator = "|") { jar ->
-      val realPath = jar.toRealPath()
-      val size = Files.size(realPath)
-      val lastModified = Files.getLastModifiedTime(realPath).toMillis()
-      "$realPath:$size:$lastModified"
+  private fun cacheKey(realJars: List<Path>): String =
+    realJars.joinToString(separator = "|") { jar ->
+      val size = Files.size(jar)
+      val lastModified = Files.getLastModifiedTime(jar).toMillis()
+      "$jar:$size:$lastModified"
     }
 }
