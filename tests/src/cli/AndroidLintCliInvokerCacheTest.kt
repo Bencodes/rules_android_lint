@@ -82,6 +82,31 @@ class AndroidLintCliInvokerCacheTest {
   }
 
   @Test
+  fun `cached invoker outlives the sandbox symlink it was acquired through`() {
+    // Multiplex sandboxing stages the lint jar as a symlink in a per-request sandbox, which Bazel
+    // deletes once the request finishes. Later requests reuse the cached classloader.
+    val cache = AndroidLintCliInvokerCache(parentClassloader = javaClass.classLoader)
+    val jar = writeJar("lint.jar", entryCount = 1)
+    val firstSandbox = temporaryFolder.newFolder("sandbox-1").toPath()
+    val first =
+      cache.acquire(
+        listOf(Files.createSymbolicLink(firstSandbox.resolve("lint.jar"), jar)),
+      )
+    cache.release(first)
+    firstSandbox.toFile().deleteRecursively()
+
+    val secondSandbox = temporaryFolder.newFolder("sandbox-2").toPath()
+    val second =
+      cache.acquire(
+        listOf(Files.createSymbolicLink(secondSandbox.resolve("lint.jar"), jar)),
+      )
+    cache.release(second)
+
+    assertThat(second).isSameAs(first)
+    assertThat(second.classLoader.getResource("entry-0.txt")).isNotNull()
+  }
+
+  @Test
   fun `invoke creates a fresh Main per call and applies checkDependencies per call`() {
     val cache = AndroidLintCliInvokerCache(parentClassloader = javaClass.classLoader)
     val jar = writeJar("lint.jar", entryCount = 1)

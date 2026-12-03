@@ -10,6 +10,7 @@ import java.nio.file.Paths
 class AndroidLintActionArgsTest {
   @Test
   fun `does parse all arguments`() {
+    val executionRoot = Paths.get("/sandbox")
     val parseArgs =
       AndroidLintActionArgs.parseArgs(
         args =
@@ -28,6 +29,8 @@ class AndroidLintActionArgsTest {
             "path/to/resource/strings.xml",
             "--android-manifest",
             "AndroidManifest.xml",
+            "--jdk-home",
+            "external/jdk",
             "--baseline-file",
             "lib_lint_baseline.xml",
             "--config-file",
@@ -53,20 +56,27 @@ class AndroidLintActionArgsTest {
             "1.8",
             "--enable-check-dependencies",
           ),
+        executionRoot = executionRoot,
       )
 
     assertThat(parseArgs.label).isEqualTo("test")
-    assertThat(parseArgs.androidHome).isEqualTo("external/androidsdk")
-    assertThat(parseArgs.srcs).containsExactly(Paths.get("path/to/Foo.kt"))
-    assertThat(parseArgs.output).isEqualTo(Paths.get("output.jar"))
-    assertThat(parseArgs.resources).containsExactly(Paths.get("path/to/resource/strings.xml"))
-    assertThat(parseArgs.baselineFile).isEqualTo(Paths.get("lib_lint_baseline.xml"))
-    assertThat(parseArgs.config).isEqualTo(Paths.get("lint_config.xml"))
-    assertThat(parseArgs.customChecks).containsExactly(Paths.get("custom_rule.jar"))
+    assertThat(parseArgs.androidHome).isEqualTo(executionRoot.resolve("external/androidsdk"))
+    assertThat(parseArgs.srcs).containsExactly(executionRoot.resolve("path/to/Foo.kt"))
+    assertThat(parseArgs.output).isEqualTo(executionRoot.resolve("output.jar"))
+    assertThat(parseArgs.androidManifest).isEqualTo(executionRoot.resolve("AndroidManifest.xml"))
+    assertThat(parseArgs.jdkHome).isEqualTo(executionRoot.resolve("external/jdk"))
+    assertThat(
+      parseArgs.resources,
+    ).containsExactly(executionRoot.resolve("path/to/resource/strings.xml"))
+    assertThat(parseArgs.baselineFile).isEqualTo(executionRoot.resolve("lib_lint_baseline.xml"))
+    assertThat(parseArgs.config).isEqualTo(executionRoot.resolve("lint_config.xml"))
+    assertThat(parseArgs.customChecks).containsExactly(executionRoot.resolve("custom_rule.jar"))
     assertThat(parseArgs.classpath)
-      .containsExactly(Paths.get("classpath.jar"))
+      .containsExactly(executionRoot.resolve("classpath.jar"))
     assertThat(parseArgs.classpathAarPairs)
-      .containsExactly(Paths.get("classpath.aar") to Paths.get("aar_directory"))
+      .containsExactly(
+        executionRoot.resolve("classpath.aar") to executionRoot.resolve("aar_directory"),
+      )
     assertThat(parseArgs.autofix).isTrue
     assertThat(parseArgs.regenerateBaselineFile).isTrue
     assertThat(parseArgs.warningsAsErrors).isTrue
@@ -76,5 +86,32 @@ class AndroidLintActionArgsTest {
     assertThat(parseArgs.javaLanguageLevel).isEqualTo("1.7")
     assertThat(parseArgs.kotlinLanguageLevel).isEqualTo("1.8")
     assertThat(parseArgs.enableCheckDependencies).isTrue()
+  }
+
+  @Test
+  fun `empty android home means the toolchain has none`() {
+    val parseArgs =
+      AndroidLintActionArgs.parseArgs(
+        args =
+          listOf(
+            "--android-lint-cli-tool",
+            "cli.jar",
+            "--label",
+            "test",
+            "--output",
+            "output.xml",
+            "--compile-sdk-version",
+            "34",
+            "--java-language-level",
+            "17",
+            "--kotlin-language-level",
+            "1.9",
+            "--android-home",
+            "",
+          ),
+        executionRoot = Paths.get("/sandbox"),
+      )
+
+    assertThat(parseArgs.androidHome).isNull()
   }
 }

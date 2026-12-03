@@ -2,20 +2,23 @@ package com.rules.android.lint.cli
 
 import com.xenomachina.argparser.ArgParser
 import com.xenomachina.argparser.default
-import java.io.File
 import java.nio.charset.Charset
 import java.nio.file.Path
-import java.nio.file.Paths
+import kotlin.io.path.readLines
 
-internal class AndroidLintActionArgs(
+internal class AndroidLintActionArgs private constructor(
   parser: ArgParser,
+  /** The absolute directory that every path argument resolves against. */
+  val executionRoot: Path,
 ) {
+  private fun resolve(path: String): Path = executionRoot.resolve(path).normalize()
+
   private val argsParserPathTransformer: String.() -> Path = {
-    Paths.get(this)
+    resolve(this)
   }
   private val argsParserAarPairPathTransformer: String.() -> Pair<Path, Path> = {
     val (aar, aarDir) = this.split(":")
-    Pair(Paths.get(aar), Paths.get(aarDir))
+    Pair(resolve(aar), resolve(aarDir))
   }
 
   val androidLintCliTool: Path by parser.storing(
@@ -29,10 +32,12 @@ internal class AndroidLintActionArgs(
     help = "",
   )
 
-  val androidHome: String? by parser
+  val androidHome: Path? by parser
     .storing(
       names = arrayOf("--android-home"),
       help = "The relative location of Android home",
+      // An empty location means the toolchain has no Android home.
+      transform = { ifEmpty { null }?.let { resolve(it) } },
     ).default { null }
 
   val jdkHome: Path? by parser
@@ -155,16 +160,30 @@ internal class AndroidLintActionArgs(
     ).default { false }
 
   companion object {
-    internal fun parseArgs(args: List<String>): AndroidLintActionArgs {
+    /**
+     * Parses [args], reading them from the `@flagfile` when that is the only argument.
+     *
+     * The flagfile and every path argument resolve against [executionRoot] rather than the
+     * process's working directory, which differs from it for multiplex sandboxed requests.
+     */
+    internal fun parseArgs(
+      args: List<String>,
+      executionRoot: Path,
+    ): AndroidLintActionArgs {
+      require(executionRoot.isAbsolute) { "The execution root must be absolute: $executionRoot" }
       // TODO Need to handle the --flagfile argument here
       val unwrappedArgs: Array<String> =
         if (args.size == 1 && args[0].startsWith("@")) {
-          File(args[0].removePrefix("@")).readLines(Charset.defaultCharset()).toTypedArray()
+          executionRoot
+            .resolve(args[0].removePrefix("@"))
+            .normalize()
+            .readLines(Charset.defaultCharset())
+            .toTypedArray()
         } else {
           args.toTypedArray()
         }
 
-      return AndroidLintActionArgs(ArgParser(unwrappedArgs))
+      return AndroidLintActionArgs(ArgParser(unwrappedArgs), executionRoot.normalize())
     }
   }
 }

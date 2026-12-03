@@ -54,6 +54,7 @@ class AndroidLintRunnerTest {
           "--kotlin-language-level",
           "1.9",
         ),
+        executionRoot = temporaryFolder.root.toPath(),
       )
 
     val exitCode =
