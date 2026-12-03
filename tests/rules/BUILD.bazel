@@ -1,3 +1,4 @@
+load("@rules_java//java:defs.bzl", "java_library")
 load("//rules:defs.bzl", "android_lint")
 load(":android_lint_analysis_test.bzl", "android_lint_analysis_test_suite")
 
@@ -14,6 +15,23 @@ android_lint(
     lib = ":fixture_lib",
     tags = ["manual"],
     warnings_as_errors = True,
+)
+
+java_library(
+    name = "fixture_dep",
+    srcs = ["FixtureDep.java"],
+)
+
+# Depends on a compiled jar and an AAR, so its lint command line names bazel-out inputs.
+android_lint(
+    name = "path_mapping_fixture_lint",
+    srcs = ["Fixture.java"],
+    lib = ":fixture_lib",
+    tags = ["manual"],
+    deps = [
+        ":fixture_dep",
+        "//tests/integration:compose_lint_aar",
+    ],
 )
 
 android_lint_analysis_test_suite(name = "tests")

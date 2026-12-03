@@ -163,6 +163,12 @@ def _run_android_lint(
         execution_requirements = {
             "supports-workers": "1",
             "supports-multiplex-workers": "1",
+            # The worker resolves every path against the request's sandbox directory.
+            "supports-multiplex-sandboxing": "1",
+            # Every bazel-out path reaches the command line as a File, so Bazel can rewrite it.
+            # --android-home and --jdk-home are toolchain roots outside bazel-out, which path
+            # mapping leaves unchanged.
+            "supports-path-mapping": "1",
         },
         env = {
             # https://googlesamples.github.io/android-custom-lint-rules/usage/variables.md.html
